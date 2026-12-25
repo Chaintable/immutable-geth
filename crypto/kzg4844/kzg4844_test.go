@@ -94,6 +94,24 @@ func testKZGWithBlob(t *testing.T, ckzg bool) {
 	}
 }
 
+func TestKZGBackendCompatibility(t *testing.T) {
+	if !ckzgAvailable {
+		t.Skip("CKZG unavailable in this test build")
+	}
+	blob := randBlob()
+	commitment, err := gokzgBlobToCommitment(blob)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proof, err := gokzgComputeBlobProof(blob, commitment)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ckzgVerifyBlobProof(blob, commitment, proof); err != nil {
+		t.Fatalf("C backend rejected Go proof: %v", err)
+	}
+}
+
 func BenchmarkCKZGBlobToCommitment(b *testing.B)  { benchmarkBlobToCommitment(b, true) }
 func BenchmarkGoKZGBlobToCommitment(b *testing.B) { benchmarkBlobToCommitment(b, false) }
 func benchmarkBlobToCommitment(b *testing.B, ckzg bool) {
