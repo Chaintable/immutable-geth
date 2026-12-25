@@ -9,8 +9,25 @@ RUN make geth
 
 FROM ubuntu:24.04
 
-RUN apt-get update && apt-get install -y ca-certificates wget libsnappy-dev libjemalloc-dev
-RUN update-ca-certificates
+# Refresh the base image too. Reject stale Noble mirrors without pulling in
+# development packages or installing optional libraries just to check them.
+RUN apt-get update --error-on=any && \
+    apt-get upgrade -y --no-install-recommends && \
+    apt-get install -y --no-install-recommends ca-certificates wget libsnappy1v5 libjemalloc2 && \
+    dpkg-query -W -f='${Package} ${Version}\n' > /tmp/runtime-packages && \
+    while read -r package version; do \
+        case "$package" in \
+            perl|perl-base)      minimum=5.38.2-3.2ubuntu0.9 ;; \
+            libgnutls30t64)      minimum=3.8.3-1.1ubuntu3.6 ;; \
+            libssl3t64|openssl)  minimum=3.0.13-0ubuntu3.18 ;; \
+            libc6|libc-bin)      minimum=2.39-0ubuntu8.13 ;; \
+            *) continue ;; \
+        esac; \
+        dpkg --compare-versions "$version" ge "$minimum" || { \
+            echo "$package $version is older than $minimum" >&2; exit 1; \
+        }; \
+    done < /tmp/runtime-packages && \
+    rm -rf /tmp/runtime-packages /var/lib/apt/lists/*
 
 WORKDIR /app
 
